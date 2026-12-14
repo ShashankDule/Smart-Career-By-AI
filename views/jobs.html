@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+{% block title %}Find nearby jobs · Smart Career{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+  <div>
+    <p class="eyebrow mb-1">NEARBY &amp; ROLE EXPLORER</p>
+    <h1 class="h2 fw-bold mb-1">Find jobs near you &amp; match your resume</h1>
+    <p class="text-secondary mb-0">Filter by your city or GPS location, compare your resume skills, and track applications in one place.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{{ url_for('resume.edit') }}">Update my resume ({{ resume_skills_count }} skills)</a>
+    <a class="btn btn-primary" href="{{ url_for('jobs.applications') }}">My tracker →</a>
+  </div>
+</div>
+
+<!-- Interactive Nearby & Skill Filter Bar -->
+<form method="get" id="job-filter-form" class="card p-3 p-lg-4 mb-4">
+  <input type="hidden" name="lat" id="gps-lat" value="{{ lat if lat != null else '' }}">
+  <input type="hidden" name="lng" id="gps-lng" value="{{ lng if lng != null else '' }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1" for="job-q">Role, company, or skill</label>
+      <input id="job-q" name="q" class="form-control" value="{{ q }}" placeholder="e.g. Python, Analyst, React">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1" for="job-city">Your city</label>
+      <div class="input-group">
+        <select id="job-city" name="city" class="form-select">
+          <option value="" {% if not city %}selected{% endif %}>All cities</option>
+          {% for c in city_options %}
+            <option value="{{ c }}" {% if city and (city | lower) == (c | lower) %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" class="btn btn-outline-primary" id="use-gps-btn" title="Detect my current location">Near me</button>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1" for="job-radius">Distance</label>
+      <select id="job-radius" name="radius" class="form-select">
+        <option value="all" {% if radius == 'all' %}selected{% endif %}>Anywhere + Remote</option>
+        <option value="25" {% if radius == '25' %}selected{% endif %}>Within 25 km</option>
+        <option value="100" {% if radius == '100' %}selected{% endif %}>Within 100 km</option>
+        <option value="250" {% if radius == '250' %}selected{% endif %}>Within 250 km</option>
+        <option value="remote" {% if radius == 'remote' %}selected{% endif %}>Remote only</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1" for="job-type">Job type</label>
+      <select id="job-type" name="job_type" class="form-select">
+        <option value="All" {% if job_type == 'All' %}selected{% endif %}>All types</option>
+        <option value="Internship" {% if job_type == 'Internship' %}selected{% endif %}>Internship</option>
+        <option value="Fresher" {% if job_type == 'Fresher' %}selected{% endif %}>Fresher</option>
+        <option value="Full-time" {% if job_type == 'Full-time' %}selected{% endif %}>Full-time</option>
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button class="btn btn-primary" type="submit">Find</button>
+    </div>
+  </div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
+    <div class="d-flex flex-wrap align-items-center gap-2 small">
+      <span class="text-secondary fw-semibold">Sort by:</span>
+      <select name="sort" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+        <option value="best" {% if sort == 'best' %}selected{% endif %}>Closest + Best Match</option>
+        <option value="nearest" {% if sort == 'nearest' %}selected{% endif %}>Nearest First</option>
+        <option value="match" {% if sort == 'match' %}selected{% endif %}>Highest Skill Match</option>
+      </select>
+      {% if lat != null and lng != null %}
+        <span class="badge nearby-badge rounded-pill">📍 Using GPS coordinates</span>
+        <a class="small text-decoration-none" href="{{ url_for('jobs.index') }}">Clear GPS</a>
+      {% elif city %}
+        <span class="badge nearby-badge rounded-pill">📍 Near {{ city }}</span>
+      {% endif %}
+    </div>
+    <span class="small text-secondary" id="gps-status">{{ results | length }} role(s) shown</span>
+  </div>
+</form>
+
+{% if google_cse_id %}
+  <section class="dashboard-section mb-4">
+    <h2 class="h5">Google job search results</h2>
+    <p class="text-secondary small">Results for your search appear here.</p>
+    <div class="gcse-searchresults-only" data-queryParameterName="q" data-autoSearchOnLoad="true" data-webSearchQueryAddition="jobs"></div>
+  </section>
+  <script async src="https://cse.google.com/cse.js?cx={{ google_cse_id | urlencode }}"></script>
+{% endif %}
+
+<div class="alert alert-info py-2 small mb-3">
+  Local listings below are demo roles for campus practice and resume matching. Click any missing skill you already know to add it to your resume, or save any role to your tracker.
+</div>
+
+<div class="row g-3">
+  {% for item in results %}
+    <div class="col-lg-6">
+      <div class="card p-4 h-100 application-card">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+              <span class="badge text-bg-light">{{ item.job.job_type or 'Role' }}</span>
+              {% if item.isRemote %}
+                <span class="badge nearby-badge">Remote</span>
+              {% elif item.sameCity %}
+                <span class="badge nearby-badge">📍 In your city{% if item.distanceKm != null %} ({{ item.distanceKm }} km){% endif %}</span>
+              {% elif item.distanceKm != null %}
+                <span class="badge nearby-badge">📍 {{ item.distanceKm }} km away</span>
+              {% endif %}
+              {% if item.job.stipend %}
+                <span class="badge text-bg-light">{{ item.job.stipend }}</span>
+              {% endif %}
+            </div>
+            <h2 class="h5 mb-1">{{ item.job.title }}</h2>
+            <div class="text-muted small">{{ item.job.company }} · {{ item.job.location }}</div>
+          </div>
+          <span class="badge {{ 'text-bg-success' if item.score >= 60 else 'text-bg-primary' }} px-3 py-2">{{ item.score }}% match</span>
+        </div>
+
+        <p class="mt-3 small text-secondary mb-2">{{ item.job.description }}</p>
+
+        <div class="small mb-2">
+          <b>Matching skills:</b>
+          {% if item.matches | length %}
+            {% for sk in item.matches %}
+              <span class="badge text-bg-success me-1 mb-1">✓ {{ sk }}</span>
+            {% endfor %}
+          {% else %}
+            <span class="text-muted">No resume skill overlap yet</span>
+          {% endif %}
+        </div>
+
+        {% if item.missing | length %}
+          <div class="small mb-3">
+            <b>Skills to build (or add if you know them):</b><br>
+            {% for sk in item.missing %}
+              <form method="post" action="/jobs/add-skill" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="skill" value="{{ sk }}">
+                <button type="submit" class="badge missing-badge border-0 me-1 mb-1" title="Add {{ sk }} to your resume if you can demonstrate it">+ {{ sk }}</button>
+              </form>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if item.job.source == 'Local demo data' %}
+          <div class="small text-warning mb-2">Fictional demo listing · not a live vacancy</div>
+        {% endif %}
+
+        <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+          {% if item.job.id %}
+            {% if item.tracked %}
+              <a class="btn btn-sm btn-success" href="{{ url_for('jobs.applications') }}">✓ Saved in tracker</a>
+            {% else %}
+              <form method="post" action="{{ url_for('jobs.apply', job_id=item.job.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-primary">Add to tracker</button>
+              </form>
+            {% endif %}
+          {% endif %}
+          <a class="small text-decoration-none" href="{{ item.job.url }}" rel="noopener noreferrer" target="_blank">Open source ({{ item.job.source }}) ↗</a>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="col-12">
+      <div class="card p-4 text-center">
+        <p class="mb-2 fw-semibold">No roles matched these location or keyword filters.</p>
+        <p class="small text-secondary mb-3">Try expanding the distance radius to "Anywhere + Remote" or clearing your search query.</p>
+        <div><a class="btn btn-outline-primary btn-sm" href="{{ url_for('jobs.index') }}?city=">Show all roles</a></div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<script>
+(function () {
+  const gpsBtn = document.getElementById('use-gps-btn');
+  const statusEl = document.getElementById('gps-status');
+  const latInput = document.getElementById('gps-lat');
+  const lngInput = document.getElementById('gps-lng');
+  const citySelect = document.getElementById('job-city');
+  const form = document.getElementById('job-filter-form');
+
+  citySelect?.addEventListener('change', () => {
+    if (latInput) latInput.value = '';
+    if (lngInput) lngInput.value = '';
+    form?.submit();
+  });
+
+  gpsBtn?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      if (statusEl) statusEl.textContent = 'Browser geolocation unavailable — select your city above.';
+      return;
+    }
+    if (statusEl) statusEl.textContent = 'Detecting your location...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (latInput) latInput.value = pos.coords.latitude.toFixed(4);
+        if (lngInput) lngInput.value = pos.coords.longitude.toFixed(4);
+        const sortSel = form?.querySelector('select[name="sort"]');
+        if (sortSel) sortSel.value = 'nearest';
+        form?.submit();
+      },
+      () => {
+        if (statusEl) statusEl.textContent = 'Location access declined — choose your city from the dropdown.';
+      },
+      { timeout: 6000 }
+    );
+  });
+})();
+</script>
+{% endblock %}

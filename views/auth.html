@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="card p-4 p-lg-5">
+      <h1 class="h3 mb-4">{{ title }}</h1>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for field in form_fields %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ field.name }}">{{ field.label }}</label>
+            <input
+              id="{{ field.name }}"
+              name="{{ field.name }}"
+              type="{{ field.type }}"
+              class="form-control"
+              value="{{ field.value or '' }}"
+              {% if field.required %}required{% endif %}
+            >
+            {% for e in field.errors %}
+              <div class="text-danger small">{{ e }}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        {% if show_remember %}
+          <div class="form-check mb-3">
+            <input id="remember" name="remember" type="checkbox" class="form-check-input" {% if remember_checked %}checked{% endif %}>
+            <label class="form-check-label" for="remember">Remember me</label>
+          </div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary w-100">{{ submit_label }}</button>
+      </form>
+      <div class="small mt-3">
+        {% if title == 'Sign in' %}
+          <a href="{{ url_for('account.forgot') }}">Forgot password?</a><br>
+          New here? <a href="{{ url_for('auth.register') }}">Create account</a>
+        {% else %}
+          Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

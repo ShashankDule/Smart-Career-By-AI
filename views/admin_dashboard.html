@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Admin overview · Smart Career{% endblock %}
+{% block content %}
+<section class="hr-hero mb-4">
+  <p class="eyebrow">PLACEMENT & HR CONSOLE</p>
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1 class="h2 fw-bold">College career overview</h1>
+      <p class="mb-0 text-white-50">A quick snapshot of student participation and application progress.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge rounded-pill text-bg-light px-3 py-2">Admin workspace</span>
+      <a class="btn btn-light" href="{{ url_for('admin.students') }}">Browse student resumes →</a>
+      <a class="btn btn-outline-light" href="{{ url_for('admin.export_demo_csv') }}">Export demo CSV ↓</a>
+    </div>
+  </div>
+</section>
+<div class="alert alert-warning rounded-4"><b>Demo data included.</b> Synthetic profiles and applications are for classroom demonstration only; counts are not real placement results.</div>
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-4">
+    <div class="dashboard-section metric-card" style="--bubble:#eaf0ff;--accent:#4d60e8">
+      <span class="metric-icon mb-3">♧</span>
+      <div class="small text-secondary">Registered students</div>
+      <div class="metric-number mt-1">{{ users_count }}</div>
+      <small class="text-secondary">Student accounts in this database</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-4">
+    <div class="dashboard-section metric-card" style="--bubble:#e6f8f0;--accent:#239b6b">
+      <span class="metric-icon mb-3">↗</span>
+      <div class="small text-secondary">Applications tracked</div>
+      <div class="metric-number mt-1">{{ apps_count }}</div>
+      <small class="text-secondary">Across student accounts</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-4">
+    <div class="dashboard-section metric-card" style="--bubble:#fff0e3;--accent:#d37b25">
+      <span class="metric-icon mb-3">◎</span>
+      <div class="small text-secondary">Application stages</div>
+      <div class="metric-number mt-1">{{ statuses_count }}</div>
+      <small class="text-secondary">Stages currently represented</small>
+    </div>
+  </div>
+</div>
+<div class="dashboard-section">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><p class="eyebrow mb-1">APPLICATION ACTIVITY</p><h2 class="h5 fw-bold mb-0">Pipeline by stage</h2></div>
+    <span class="small text-secondary">Counts update from the current database</span>
+  </div>
+  {% if statuses_count %}
+    {% for stage, count in statuses %}
+      <div class="d-flex align-items-center gap-3 py-2">
+        <span class="small stage-label">{{ stage }}</span>
+        <div class="progress flex-grow-1"><div class="progress-bar" style="width:{{ (count / apps_count * 100) if apps_count else 0 }}%"></div></div>
+        <strong class="small" style="min-width:2rem">{{ count }}</strong>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="text-secondary">No applications recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

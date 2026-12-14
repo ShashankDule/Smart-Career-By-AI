@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<p class="eyebrow">PRACTICE SPACE</p>
+<h1 class="h2">Interview preparation</h1>
+<form class="mb-3">
+  <label class="form-label">Question set</label>
+  <select class="form-select" name="category" onchange="this.form.submit()">
+    {% for name, qs in banks %}
+      <option {% if name == category %}selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+</form>
+<div class="card p-4">
+  <ol>
+    {% for q in questions %}
+      <li class="mb-3">{{ q }}<textarea class="form-control mt-2" rows="2" placeholder="Practice your answer here; saved only in this page"></textarea></li>
+    {% endfor %}
+  </ol>
+</div>
+{% endblock %}

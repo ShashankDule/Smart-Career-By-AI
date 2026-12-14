@@ -1,0 +1,8 @@
+{
+  "name": "Smart Career",
+  "description": "Career platform for resume building, heuristic ATS feedback, job matching, application tracking, interview prep, and PDF/DOCX downloads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

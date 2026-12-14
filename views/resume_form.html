@@ -1,0 +1,338 @@
+{% extends 'base.html' %}
+{% block title %}Resume builder · Smart Career{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <p class="eyebrow mb-1">GUIDED RESUME BUILDER</p>
+    <h1 class="h2 fw-bold mb-1">Interactive Resume Studio</h1>
+    <p class="text-muted mb-0">Fill in your details on the left and watch your live resume and ATS score update in real time.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{{ url_for('resume.preview') }}">Full preview</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('resume.analysis') }}">ATS report</a>
+  </div>
+</div>
+
+<!-- Quick Role Starters -->
+<section class="card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div>
+      <strong class="small text-uppercase eyebrow">1. Quick Role Starter (Optional)</strong>
+      <div class="small text-secondary">Pick a target role to see recommended skills and an editable summary starter.</div>
+    </div>
+    <span class="badge rounded-pill text-bg-light" id="completion-pill">0% complete</span>
+  </div>
+  <div class="d-flex flex-wrap gap-2" id="role-presets">
+    <button type="button" class="role-preset-btn" data-role="Python Developer">Python Developer</button>
+    <button type="button" class="role-preset-btn" data-role="Data Analyst">Data Analyst</button>
+    <button type="button" class="role-preset-btn" data-role="Web Developer">Web Developer</button>
+    <button type="button" class="role-preset-btn" data-role="Full-Stack Developer">Full-Stack Developer</button>
+    <button type="button" class="role-preset-btn" data-role="Business & Operations Analyst">Business Analyst</button>
+  </div>
+</section>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" id="resume-builder-form" class="card p-3 p-lg-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for field in form_fields %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label class="form-label fw-semibold mb-1" for="{{ field.name }}">{{ field.label }}</label>
+            {% if field.name == 'summary' %}
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="insert-summary-btn">+ Insert starter summary</button>
+            {% endif %}
+          </div>
+
+          {% if field.name == 'skills' %}
+            <div class="mb-2">
+              <div class="small text-secondary mb-1">Click skills to add or remove them from your resume:</div>
+              <div class="d-flex flex-wrap gap-1 mb-2" id="skill-chip-bank"></div>
+            </div>
+          {% endif %}
+
+          {% if field.kind == 'textarea' %}
+            <textarea id="{{ field.name }}" name="{{ field.name }}" class="form-control resume-input" rows="3" placeholder="{% if field.name == 'summary' %}2–3 honest lines about your coursework, top skills, and target role...{% elif field.name == 'education' %}Degree, college name, and graduation year...{% elif field.name == 'skills' %}Python, SQL, HTML, CSS, Git{% elif field.name == 'projects' %}Built [project] using [tools] to solve [problem] with [outcome]...{% elif field.name == 'experience' %}Internship, club work, or campus project responsibility...{% else %}Workshops, certifications, or hackathon participation...{% endif %}">{{ field.value or '' }}</textarea>
+          {% elif field.kind == 'select' %}
+            <select id="{{ field.name }}" name="{{ field.name }}" class="form-select resume-input">
+              {% for opt in field.choices %}
+                <option value="{{ opt }}" {% if field.value == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input id="{{ field.name }}" name="{{ field.name }}" type="{{ field.kind }}" class="form-control resume-input" value="{{ field.value or '' }}" placeholder="{% if field.name == 'city' %}e.g. Pune, Mumbai, Bengaluru, Nagpur{% elif field.name == 'target_role' %}e.g. Python Developer, Data Analyst{% endif %}">
+          {% endif %}
+
+          {% for e in field.errors %}
+            <div class="text-danger small">{{ e }}</div>
+          {% endfor %}
+
+          {% if field.name == 'city' %}
+            <div class="form-text">Used to automatically highlight nearby jobs on the Find Jobs portal.</div>
+          {% elif field.name == 'skills' %}
+            <div class="form-text">Examples: Python, SQL, Excel, communication. Only list skills you can demonstrate.</div>
+          {% elif field.name == 'projects' %}
+            <div class="d-flex flex-wrap gap-1 mt-2 align-items-center">
+              <span class="small text-secondary me-1">Quick starters:</span>
+              <button type="button" class="verb-pill" data-target="projects" data-snippet="Built a web app using [tools] that solved [problem] for [users].">+ Web project</button>
+              <button type="button" class="verb-pill" data-target="projects" data-snippet="Analyzed [dataset] using [Python/SQL/Excel] and summarized [key finding].">+ Data project</button>
+              <button type="button" class="verb-pill" data-target="projects" data-snippet="Automated [task] with [script/tool], reducing manual effort.">+ Automation</button>
+            </div>
+          {% elif field.name == 'experience' %}
+            <div class="d-flex flex-wrap gap-1 mt-2 align-items-center">
+              <span class="small text-secondary me-1">Action verbs:</span>
+              <button type="button" class="verb-pill" data-target="experience" data-snippet="Collaborated with a 3-person team to deliver ">Collaborated</button>
+              <button type="button" class="verb-pill" data-target="experience" data-snippet="Designed and tested ">Designed &amp; tested</button>
+              <button type="button" class="verb-pill" data-target="experience" data-snippet="Documented workflows and presented ">Documented</button>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-primary btn-lg">Save &amp; Open Full Preview →</button>
+        <a class="btn btn-outline-primary btn-lg" href="{{ url_for('jobs.index') }}">Find Matching Jobs</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Live ATS Score + Live Resume Preview Column -->
+  <div class="col-lg-5">
+    <div class="sticky-studio d-grid gap-3">
+      <!-- Live ATS Coach Card -->
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <p class="eyebrow mb-0">LIVE ATS COACH</p>
+            <span class="small text-secondary">Updates as you type</span>
+          </div>
+          <div class="text-end">
+            <span class="ats-live-ring" id="live-ats-score">0</span>
+            <span class="small text-muted">/100</span>
+          </div>
+        </div>
+        <div class="progress mb-3"><div class="progress-bar" id="live-ats-bar" style="width:0%"></div></div>
+        <div id="live-ats-tips" class="small text-secondary"></div>
+      </div>
+
+      <!-- Live Paper Preview Card -->
+      <div class="card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="eyebrow">LIVE RESUME PREVIEW</span>
+          <span class="badge text-bg-light" id="live-template-badge">ATS Classic</span>
+        </div>
+        <div class="resume-paper live-paper" id="live-resume-paper">
+          <div class="text-center">
+            <h1 id="pv-name">Your name</h1>
+            <h2 id="pv-role">Target role</h2>
+            <p class="small text-muted mb-2" id="pv-contact">{{ current_user.email }}</p>
+          </div>
+          <div id="pv-sections"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const ROLE_DATA = {
+    'Python Developer': {
+      skills: ['Python', 'Flask', 'SQL', 'REST API', 'Git', 'Testing', 'HTML'],
+      summary: 'Early-career Python developer focused on building reliable web backends, REST APIs, and clean SQL-backed applications.'
+    },
+    'Data Analyst': {
+      skills: ['Excel', 'SQL', 'Python', 'Power BI', 'Statistics', 'Data Visualization'],
+      summary: 'Detail-oriented student analyst skilled in SQL queries, spreadsheet modeling, and visual dashboards to turn raw datasets into clear insights.'
+    },
+    'Web Developer': {
+      skills: ['HTML', 'CSS', 'JavaScript', 'React', 'Git', 'Accessibility'],
+      summary: 'Frontend-focused web developer experienced in responsive layouts, semantic HTML, modern JavaScript, and accessible student portals.'
+    },
+    'Full-Stack Developer': {
+      skills: ['HTML', 'CSS', 'JavaScript', 'Node.js', 'Python', 'SQL', 'Git', 'REST API'],
+      summary: 'Full-stack builder comfortable across responsive UI components, server routes, relational databases, and version control with Git.'
+    },
+    'Business & Operations Analyst': {
+      skills: ['Excel', 'SQL', 'Communication', 'Presentation', 'Power BI', 'Teamwork'],
+      summary: 'Organized business and operations learner combining spreadsheet analysis, clear documentation, and structured stakeholder communication.'
+    }
+  };
+
+  const COMMON_SKILLS = ['Python', 'SQL', 'HTML', 'CSS', 'JavaScript', 'React', 'Flask', 'Node.js', 'Excel', 'Power BI', 'Git', 'REST API', 'Testing', 'Figma', 'Communication'];
+
+  const el = (id) => document.getElementById(id);
+  const userEmail = {{ current_user.email | tojson }};
+  const inputs = {
+    full_name: el('full_name'),
+    phone: el('phone'),
+    city: el('city'),
+    target_role: el('target_role'),
+    linkedin: el('linkedin'),
+    github: el('github'),
+    portfolio: el('portfolio'),
+    summary: el('summary'),
+    education: el('education'),
+    skills: el('skills'),
+    projects: el('projects'),
+    experience: el('experience'),
+    certifications: el('certifications'),
+    template: el('template')
+  };
+
+  function getSkillList() {
+    return (inputs.skills?.value || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function renderSkillChips() {
+    const bank = el('skill-chip-bank');
+    if (!bank) return;
+    const roleVal = (inputs.target_role?.value || '').trim();
+    const roleMatch = Object.keys(ROLE_DATA).find((k) => roleVal.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(roleVal.toLowerCase()));
+    const pool = Array.from(new Set([...(roleMatch ? ROLE_DATA[roleMatch].skills : []), ...COMMON_SKILLS]));
+    const active = new Set(getSkillList().map((s) => s.toLowerCase()));
+
+    bank.innerHTML = '';
+    pool.forEach((skill) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isActive = active.has(skill.toLowerCase());
+      btn.className = 'skill-chip' + (isActive ? ' active' : '');
+      btn.textContent = (isActive ? '✓ ' : '+ ') + skill;
+      btn.addEventListener('click', () => {
+        const current = getSkillList();
+        const idx = current.findIndex((s) => s.toLowerCase() === skill.toLowerCase());
+        if (idx >= 0) current.splice(idx, 1);
+        else current.push(skill);
+        inputs.skills.value = current.join(', ');
+        updateAll();
+      });
+      bank.appendChild(btn);
+    });
+  }
+
+  function templateClass(name) {
+    if (name === 'Modern Professional') return 'tpl-modern';
+    if (name === 'Technical Developer') return 'tpl-tech';
+    if (name === 'Data Analyst') return 'tpl-data';
+    if (name === 'Creative Resume') return 'tpl-creative';
+    if (name === 'Academic Resume') return 'tpl-academic';
+    return '';
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function updateAll() {
+    const val = (k) => (inputs[k]?.value || '').trim();
+
+    // Completion %
+    const core = ['full_name', 'phone', 'target_role', 'summary', 'education', 'skills', 'projects'];
+    const comp = Math.round((core.filter((k) => Boolean(val(k))).length / core.length) * 100);
+    el('completion-pill').textContent = comp + '% complete';
+
+    // ATS Heuristic matching server ats.ts
+    const skillsArr = getSkillList();
+    let score = 0;
+    score += val('full_name') && (userEmail || val('phone')) ? 10 : val('full_name') ? 4 : 0;
+    const filledSections = ['education', 'skills', 'projects', 'experience'].filter((k) => Boolean(val(k))).length;
+    score += filledSections >= 3 ? 15 : 8;
+    score += val('education').length > 12 ? 10 : val('education') ? 2 : 0;
+    score += Math.min(20, skillsArr.length * 3);
+    score += (val('projects') ? 10 : 0) + (val('experience') ? 10 : 0);
+    score += val('target_role') ? 15 : 0;
+    const fmtLen = [val('summary'), val('education'), val('projects'), val('experience')].join(' ').length;
+    score += fmtLen < 6000 ? 10 : 5;
+    score = Math.min(100, score);
+
+    el('live-ats-score').textContent = String(score);
+    el('live-ats-bar').style.width = score + '%';
+
+    const tips = [];
+    if (!val('phone')) tips.push('Add a phone number (+contact points)');
+    if (!val('target_role')) tips.push('Add a target job role (+15 pts)');
+    if (skillsArr.length < 5) tips.push('Add ' + (5 - skillsArr.length) + ' more verified skills (+up to 15 pts)');
+    if (!val('projects')) tips.push('Add at least one project with tools & outcome (+10 pts)');
+    if (!val('experience')) tips.push('Add internship or campus activity (+10 pts)');
+    if (!val('education')) tips.push('Add degree, institution & graduation year (+10 pts)');
+    if (val('summary') && val('summary').split(/\s+/).length < 12) tips.push('Expand your summary to 12+ words');
+
+    const tipsBox = el('live-ats-tips');
+    if (tips.length === 0) {
+      tipsBox.innerHTML = '<span class="text-success fw-semibold">✓ Great coverage! Review details carefully for accuracy.</span>';
+    } else {
+      tipsBox.innerHTML = '<ul class="mb-0 ps-3">' + tips.map((t) => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>';
+    }
+
+    // Live Resume Paper Preview
+    const tpl = val('template') || 'ATS Classic';
+    el('live-template-badge').textContent = tpl;
+    const paper = el('live-resume-paper');
+    paper.className = 'resume-paper live-paper ' + templateClass(tpl);
+    el('pv-name').textContent = val('full_name') || 'Your name';
+    el('pv-role').textContent = val('target_role') || 'Target role';
+    el('pv-contact').textContent = [userEmail, val('phone'), val('city')].filter(Boolean).join(' · ');
+
+    const secs = [
+      ['Professional Summary', val('summary')],
+      ['Education', val('education')],
+      ['Skills', val('skills')],
+      ['Projects', val('projects')],
+      ['Experience', val('experience')],
+      ['Certifications & Achievements', val('certifications')]
+    ].filter((s) => Boolean(s[1]));
+
+    el('pv-sections').innerHTML = secs.length
+      ? secs.map(([t, v]) => '<section><h3>' + escapeHtml(t) + '</h3><p>' + escapeHtml(v) + '</p></section>').join('')
+      : '<p class="text-muted text-center mt-4">Start typing on the left to preview your resume live.</p>';
+
+    renderSkillChips();
+  }
+
+  // Bind Role Preset Buttons
+  document.querySelectorAll('.role-preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.role-preset-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const role = btn.dataset.role;
+      if (inputs.target_role) inputs.target_role.value = role;
+      if (inputs.summary && !inputs.summary.value.trim() && ROLE_DATA[role]) {
+        inputs.summary.value = ROLE_DATA[role].summary;
+      }
+      updateAll();
+    });
+  });
+
+  // Insert starter summary button
+  el('insert-summary-btn')?.addEventListener('click', () => {
+    const roleVal = (inputs.target_role?.value || '').trim();
+    const matched = Object.keys(ROLE_DATA).find((k) => roleVal.toLowerCase().includes(k.toLowerCase())) || 'Python Developer';
+    inputs.summary.value = ROLE_DATA[matched].summary;
+    updateAll();
+  });
+
+  // Quick-insert action verbs / project snippets
+  document.querySelectorAll('.verb-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = inputs[btn.dataset.target];
+      if (!target) return;
+      const snippet = btn.dataset.snippet || '';
+      target.value = target.value.trim() ? target.value.trimEnd() + '\n• ' + snippet : '• ' + snippet;
+      target.focus();
+      updateAll();
+    });
+  });
+
+  document.querySelectorAll('.resume-input').forEach((node) => {
+    node.addEventListener('input', updateAll);
+    node.addEventListener('change', updateAll);
+  });
+
+  updateAll();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Student dashboard · Smart Career{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+  <div>
+    <p class="eyebrow">STUDENT WORKSPACE</p>
+    <h1 class="h2 fw-bold">Welcome{% if resume.full_name %}, {{ resume.full_name.split(' ')[0] }}{% endif %} <span aria-hidden="true">✦</span></h1>
+    <p class="text-secondary">Keep your career progress moving with one focused step today.</p>
+  </div>
+  <a class="btn btn-primary btn-lg" href="{{ url_for('resume.edit') }}">{% if completion %}Continue resume in Studio{% else %}Build my resume{% endif %} →</a>
+</div>
+<div class="row g-3 mt-2">
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#eaf0ff;--accent:#4d60e8">
+      <div class="metric-icon mb-3">▤</div>
+      <div class="text-secondary small">Resume completion</div>
+      <div class="metric-number mt-1">{{ completion }}<small class="fs-6">%</small></div>
+      <div class="progress mt-3"><div class="progress-bar" style="width:{{ completion }}%"></div></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#f0eaff;--accent:#8b62d0">
+      <div class="metric-icon mb-3">✧</div>
+      <div class="text-secondary small">ATS quality estimate</div>
+      <div class="metric-number mt-1">{{ ats_score }}<small class="fs-6">/100</small></div>
+      <a class="small" href="{{ url_for('resume.analysis') }}">Review feedback →</a>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#e5f7ef;--accent:#239b6b">
+      <div class="metric-icon mb-3">◎</div>
+      <div class="text-secondary small">Roles to explore</div>
+      <div class="metric-number mt-1">{{ jobs_count }}</div>
+      <a class="small" href="{{ url_for('jobs.index') }}">See nearby matches →</a>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#fff0e3;--accent:#d37b25">
+      <div class="metric-icon mb-3">↗</div>
+      <div class="text-secondary small">Applications tracked</div>
+      <div class="metric-number mt-1">{{ apps | length }}</div>
+      <a class="small" href="{{ url_for('jobs.applications') }}">Open tracker →</a>
+    </div>
+  </div>
+</div>
+<div class="row g-3 mt-1">
+  <div class="col-lg-7">
+    <section class="dashboard-section">
+      <div class="d-flex justify-content-between align-items-start">
+        <div><p class="eyebrow mb-1">YOUR PROFILE</p><h2 class="h5 fw-bold">Resume readiness</h2></div>
+        <span class="badge rounded-pill text-bg-light">{{ completion }}% complete</span>
+      </div>
+      <p class="text-secondary small mt-2">Strong resumes make it easy to see your skills, education and project work.</p>
+      <div class="progress mt-3 mb-3"><div class="progress-bar" style="width:{{ completion }}%"></div></div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for item in [['Contact', resume.full_name and resume.phone], ['Education', resume.education], ['Skills', resume.skills], ['Projects', resume.projects]] %}
+          <span class="badge rounded-pill {{ 'text-bg-success' if item[1] else 'text-bg-light text-secondary' }}">{{ '✓' if item[1] else '○' }} {{ item[0] }}</span>
+        {% endfor %}
+      </div>
+      <a class="btn btn-outline-primary mt-4" href="{{ url_for('resume.edit') }}">Open Interactive Studio</a>
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="dashboard-section">
+      <p class="eyebrow mb-1">QUICK ACTIONS</p>
+      <h2 class="h5 fw-bold mb-3">What would you like to do?</h2>
+      <div class="d-grid gap-2">
+        <a class="action-tile" href="{{ url_for('jobs.index') }}"><span>⌕</span><span><b>Find nearby opportunities</b><small class="d-block text-secondary">Match skills by city or GPS</small></span><span class="ms-auto">→</span></a>
+        <a class="action-tile" href="{{ url_for('career.interview') }}"><span>✧</span><span><b>Practice interviews</b><small class="d-block text-secondary">Build confidence</small></span><span class="ms-auto">→</span></a>
+        <a class="action-tile" href="{{ url_for('career.skills') }}"><span>↗</span><span><b>Check skill gaps</b><small class="d-block text-secondary">See suggested topics</small></span><span class="ms-auto">→</span></a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Nearby & Role-Matched Jobs Preview -->
+<section class="dashboard-section mt-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <p class="eyebrow mb-1">RECOMMENDED FOR YOU</p>
+      <h2 class="h5 fw-bold mb-0">
+        {% if resume.city %}Top roles near {{ resume.city }} &amp; Remote{% else %}Top roles matching your resume{% endif %}
+      </h2>
+    </div>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('jobs.index') }}">Explore all nearby jobs →</a>
+  </div>
+  <div class="row g-3">
+    {% for item in nearby_jobs %}
+      <div class="col-md-4">
+        <div class="border rounded-3 p-3 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between gap-2 mb-1">
+            <span class="badge text-bg-light">{{ item.job.job_type or 'Role' }}</span>
+            <span class="badge text-bg-primary">{{ item.score }}% match</span>
+          </div>
+          <h3 class="h6 fw-bold mb-1 mt-1">{{ item.job.title }}</h3>
+          <div class="small text-secondary mb-2">
+            {{ item.job.company }} · {{ item.job.location }}
+            {% if item.distanceKm != null %} · {{ item.distanceKm }} km{% endif %}
+          </div>
+          <div class="mt-auto pt-2">
+            <a class="small fw-semibold text-decoration-none" href="{{ url_for('jobs.index') }}?q={{ item.job.title | urlencode }}">View match &amp; apply →</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

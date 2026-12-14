@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Student resume · Smart Career{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+  <div>
+    <p class="eyebrow">ADMIN · STUDENT RESUME</p>
+    <h1 class="h2 fw-bold">{{ r.full_name if r and r.full_name else 'Resume not started' }}</h1>
+    <p class="text-secondary mb-0">{{ student.email }} · Registered {{ student.created_at_formatted }}</p>
+  </div>
+  <a class="btn btn-outline-primary" href="{{ url_for('admin.students') }}">← Student directory</a>
+</div>
+{% if r %}
+  <div class="resume-paper admin-resume">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <div>
+        <h2>{{ r.target_role or 'Target role not set' }}</h2>
+        <p>{{ r.phone }}{% if r.city %} · {{ r.city }}{% endif %} · {{ student.email }}</p>
+      </div>
+      <span class="badge text-bg-light align-self-start">{{ r.template }}</span>
+    </div>
+    {% for sec in [['Professional Summary', r.summary], ['Education', r.education], ['Skills', r.skills], ['Projects', r.projects], ['Experience', r.experience], ['Certifications & Achievements', r.certifications]] %}
+      <section>
+        <h3>{{ sec[0] }}</h3>
+        <p>{{ sec[1] or 'Not provided' }}</p>
+      </section>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-info">This student has not started a resume yet.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Resume analysis{% endblock %}
+{% block content %}
+<p class="eyebrow">RULE-BASED CHECK</p>
+<h1 class="h2">Resume quality estimate</h1>
+<p class="text-muted">This transparent checklist is not a score from an employer's ATS.</p>
+<div class="card p-4 mb-3">
+  <div class="d-flex align-items-center gap-3">
+    <span class="display-3 fw-bold text-primary">{{ a.score }}</span>
+    <span class="text-muted">/ 100 estimated score</span>
+  </div>
+  <div class="progress mt-3"><div class="progress-bar" style="width:{{ a.score }}%"></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-4">
+      <h2 class="h5">Category scores</h2>
+      {% for name, score in a.categories %}
+        <div class="d-flex justify-content-between border-bottom py-2">
+          <span>{{ name }}</span><b>{{ score }}</b>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-4">
+      <h2 class="h5">Suggested next steps</h2>
+      {% if a.suggestions | length %}
+        <ul>
+          {% for tip in a.suggestions %}<li class="mb-2">{{ tip }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p>Your resume includes the main sections checked here. Review details for accuracy.</p>
+      {% endif %}
+      <a href="{{ url_for('resume.edit') }}">Edit resume</a>
+    </div>
+  </div>
+</div>
+<div class="alert alert-secondary mt-3">{{ a.note }} Scores do not guarantee ATS compatibility, interviews, or job selection.</div>
+{% endblock %}
