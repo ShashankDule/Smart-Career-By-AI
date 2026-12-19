@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Application, Job, Resume, User, UserRole } from './types.js';
 
@@ -351,4 +352,241 @@ export function seedInitialData(): void {
   if (adminEmail && adminPassword && !findUserByEmail(adminEmail)) {
     createUser(adminEmail, adminPassword, 'admin');
   }
+
+  seedDemoStudents();
+}
+
+export function isAdminEnvConfigured(): boolean {
+  return Boolean(process.env.ADMIN_EMAIL?.trim() && process.env.ADMIN_PASSWORD?.trim());
+}
+
+export function hasAdminUser(): boolean {
+  for (const user of users.values()) {
+    if (user.role === 'admin') return true;
+  }
+  return false;
+}
+
+export function seedDemoStudents(): number {
+  const existingDemo = Array.from(users.values()).some(
+    (u) => u.role === 'student' && u.email.startsWith('demo.student') && u.email.endsWith('@example.test'),
+  );
+  if (existingDemo) return 0;
+
+  const demoProfiles: Array<{
+    email: string;
+    full_name: string;
+    phone: string;
+    city: string;
+    target_role: string;
+    summary: string;
+    education: string;
+    skills: string;
+    projects: string;
+    experience: string;
+    certifications: string;
+    template: string;
+    status: string;
+    jobIndex: number;
+  }> = [
+    {
+      email: 'demo.student0001@example.test',
+      full_name: 'Aarav Kulkarni (DEMO)',
+      phone: '0000000001',
+      city: 'Pune',
+      target_role: 'Python Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — Final-year B.Tech Computer Science student focused on Python, Flask APIs, and SQL-backed portals.',
+      education: 'B.Tech Computer Science, Northstar College of Technology, 2026',
+      skills: 'Python, Flask, SQL, REST API, Git, HTML',
+      projects: 'Built a campus library loan tracker with Flask and SQLite.',
+      experience: 'SYNTHETIC DEMO — Coding club mentor organizing weekly Python practice sessions.',
+      certifications: 'SQL Fundamentals (Demo)',
+      template: 'Technical Developer',
+      status: 'Interview Scheduled',
+      jobIndex: 0,
+    },
+    {
+      email: 'demo.student0002@example.test',
+      full_name: 'Diya Deshmukh (DEMO)',
+      phone: '0000000002',
+      city: 'Nagpur',
+      target_role: 'Data Analyst',
+      summary: 'SYNTHETIC DEMO PROFILE — B.Sc Statistics graduate passionate about Excel modeling, SQL dashboards, and Power BI storytelling.',
+      education: 'B.Sc Statistics, Maple Technical College, 2025',
+      skills: 'Excel, SQL, Python, Power BI, Statistics, Data Visualization',
+      projects: 'Analyzed fictional retail sales data and created a monthly KPI dashboard.',
+      experience: 'SYNTHETIC DEMO — Research assistant preparing classroom charts.',
+      certifications: 'Data Visualization Foundations (Demo)',
+      template: 'Data Analyst',
+      status: 'Shortlisted',
+      jobIndex: 1,
+    },
+    {
+      email: 'demo.student0003@example.test',
+      full_name: 'Rohan Nair (DEMO)',
+      phone: '0000000003',
+      city: 'Mumbai',
+      target_role: 'Web Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — BCA student building responsive interfaces with semantic HTML, CSS, JavaScript, and React.',
+      education: 'BCA, Riverside School of Business, 2026',
+      skills: 'HTML, CSS, JavaScript, React, Git, Accessibility',
+      projects: 'Designed a mobile-friendly portfolio site and event registration form.',
+      experience: 'SYNTHETIC DEMO — Web team volunteer for annual college fest.',
+      certifications: 'Web Accessibility Fundamentals (Demo)',
+      template: 'Modern Professional',
+      status: 'Offer Received',
+      jobIndex: 2,
+    },
+    {
+      email: 'demo.student0004@example.test',
+      full_name: 'Meera Joshi (DEMO)',
+      phone: '0000000004',
+      city: 'Pune',
+      target_role: 'Full-Stack Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — B.Tech IT student comfortable with JavaScript, Node.js, Python, and relational databases.',
+      education: 'B.Tech Information Technology, Cedar Valley Institute, 2026',
+      skills: 'HTML, CSS, JavaScript, Node.js, SQL, Git, Python',
+      projects: 'Built a student study planner with task tracking and exportable notes.',
+      experience: 'SYNTHETIC DEMO — Peer code reviewer for semester capstone projects.',
+      certifications: 'Full-Stack Foundations (Demo)',
+      template: 'Technical Developer',
+      status: 'Applied',
+      jobIndex: 3,
+    },
+    {
+      email: 'demo.student0005@example.test',
+      full_name: 'Kabir Verma (DEMO)',
+      phone: '0000000005',
+      city: 'Bengaluru',
+      target_role: 'Python Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — Early-career backend learner practicing automated testing, REST APIs, and clean Python code.',
+      education: 'B.Sc Computer Science, Lakeside University, 2026',
+      skills: 'Python, Testing, Git, REST API, SQL',
+      projects: 'Wrote automated smoke tests for a sample login and registration API.',
+      experience: 'SYNTHETIC DEMO — Lab assistant helping freshmen debug Python scripts.',
+      certifications: 'Testing Basics Workshop (Demo)',
+      template: 'ATS Classic',
+      status: 'Assessment',
+      jobIndex: 6,
+    },
+    {
+      email: 'demo.student0006@example.test',
+      full_name: 'Ananya Patil (DEMO)',
+      phone: '0000000006',
+      city: 'Nagpur',
+      target_role: 'Web Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — B.Des & Frontend student focused on accessible layouts, Figma wireframes, and CSS systems.',
+      education: 'B.Des Interaction Design, Hillview Institute of Design, 2026',
+      skills: 'HTML, CSS, JavaScript, Figma, Accessibility',
+      projects: 'Redesigned a mock course discovery page after peer usability feedback.',
+      experience: 'SYNTHETIC DEMO — Design club lead.',
+      certifications: 'UI Prototyping Essentials (Demo)',
+      template: 'Creative Resume',
+      status: 'Interview Completed',
+      jobIndex: 8,
+    },
+    {
+      email: 'demo.student0007@example.test',
+      full_name: 'Siddharth Rao (DEMO)',
+      phone: '',
+      city: 'Hyderabad',
+      target_role: 'Data Analyst',
+      summary: 'SYNTHETIC DEMO PROFILE — B.Com student developing spreadsheet and SQL reporting skills.',
+      education: 'B.Com, Cedar Valley Institute, 2027',
+      skills: 'Excel, SQL, Communication',
+      projects: '',
+      experience: '',
+      certifications: '',
+      template: 'Fresher Resume',
+      status: 'Interested',
+      jobIndex: 12,
+    },
+    {
+      email: 'demo.student0008@example.test',
+      full_name: 'Priya Menon (DEMO)',
+      phone: '0000000008',
+      city: 'Kochi',
+      target_role: 'Business & Operations Analyst',
+      summary: 'SYNTHETIC DEMO PROFILE — BBA student combining structured communication, spreadsheet dashboards, and SQL basics.',
+      education: 'BBA, Riverside School of Business, 2026',
+      skills: 'Excel, SQL, Communication, Presentation, Power BI',
+      projects: 'Prepared a mock event budget tracker and weekly summary deck.',
+      experience: 'SYNTHETIC DEMO — Operations coordinator for student seminar.',
+      certifications: 'Spreadsheet Essentials (Demo)',
+      template: 'Business and Management',
+      status: 'Application Viewed',
+      jobIndex: 4,
+    },
+    {
+      email: 'demo.student0009@example.test',
+      full_name: 'Vikram Iyer (DEMO)',
+      phone: '0000000009',
+      city: 'Chennai',
+      target_role: 'Python Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — M.Sc Data Science student interested in Linux automation, Python scripting, and SQL analytics.',
+      education: 'M.Sc Data Science, Lakeside University, 2025',
+      skills: 'Python, SQL, Git, REST API, Communication',
+      projects: 'Automated daily CSV validation reports using Python scripts.',
+      experience: 'SYNTHETIC DEMO — Teaching assistant for introductory SQL lab.',
+      certifications: 'Cloud & Linux Basics (Demo)',
+      template: 'Academic Resume',
+      status: 'Applied',
+      jobIndex: 9,
+    },
+    {
+      email: 'demo.student0010@example.test',
+      full_name: 'Neha Sharma (DEMO)',
+      phone: '0000000010',
+      city: 'Delhi NCR',
+      target_role: 'Full-Stack Developer',
+      summary: 'SYNTHETIC DEMO PROFILE — Graduate engineer building student-friendly web tools with Python, Flask, and JavaScript.',
+      education: 'B.Tech Computer Science, Northstar College of Technology, 2025',
+      skills: 'Python, Flask, JavaScript, SQL, Git, HTML, CSS',
+      projects: 'Created an expense tracker prototype with categories and CSV export.',
+      experience: 'SYNTHETIC DEMO — Mock internship sprint lead.',
+      certifications: 'Project Communication Basics (Demo)',
+      template: 'Modern Professional',
+      status: 'Shortlisted',
+      jobIndex: 10,
+    },
+  ];
+
+  let count = 0;
+  for (const profile of demoProfiles) {
+    if (findUserByEmail(profile.email)) continue;
+    const user = createUser(profile.email, cryptoRandomPassword(), 'student');
+    const resume = resumesByUserId.get(user.id);
+    if (resume) {
+      resume.full_name = profile.full_name;
+      resume.phone = profile.phone;
+      resume.city = profile.city;
+      resume.target_role = profile.target_role;
+      resume.summary = profile.summary;
+      resume.education = profile.education;
+      resume.skills = profile.skills;
+      resume.projects = profile.projects;
+      resume.experience = profile.experience;
+      resume.certifications = profile.certifications;
+      resume.template = profile.template;
+      resume.updatedAt = new Date();
+    }
+    const job = jobs[profile.jobIndex % jobs.length];
+    if (job) {
+      createApplication({
+        userId: user.id,
+        jobId: job.id,
+        company: job.company,
+        title: job.title,
+        url: job.url,
+        status: profile.status,
+        notes: 'SYNTHETIC DEMO APPLICATION — classroom demonstration record.',
+      });
+    }
+    count += 1;
+  }
+  return count;
+}
+
+function cryptoRandomPassword(): string {
+  return crypto.randomBytes(24).toString('hex');
 }

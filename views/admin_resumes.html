@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}All Student Resumes · Smart Career{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+  <div>
+    <p class="eyebrow mb-1">ADMIN · UNIFIED RESUME WALL</p>
+    <h1 class="h2 fw-bold mb-1">All student resumes in one place</h1>
+    <p class="text-secondary mb-0">{{ total }} resume card(s) shown · compare candidates side by side or print/export</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    <a class="btn btn-outline-primary" href="{{ url_for('main.dashboard') }}">← Graphs</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.students', q=q, status=status_filter, stage=stage_filter) }}">Table View</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('admin.export_all_csv') }}">Export All CSV ↓</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">Print All</button>
+  </div>
+</div>
+
+<form class="card p-3 mb-4 no-print" method="get" role="search">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold mb-1" for="q">Filter resumes</label>
+      <input id="q" class="form-control" name="q" value="{{ q }}" placeholder="Search name, role, city, skill, email">
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1" for="status">Resume status</label>
+      <select id="status" name="status" class="form-select">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All statuses</option>
+        <option value="ready" {% if status_filter == 'ready' %}selected{% endif %}>Ready (≥70%)</option>
+        <option value="in_progress" {% if status_filter == 'in_progress' %}selected{% endif %}>In progress</option>
+        <option value="not_started" {% if status_filter == 'not_started' %}selected{% endif %}>Not started</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1" for="stage">Application stage</label>
+      <select id="stage" name="stage" class="form-select">
+        <option value="all" {% if stage_filter == 'all' %}selected{% endif %}>All stages</option>
+        {% for st in stages %}
+          <option value="{{ st }}" {% if stage_filter == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button class="btn btn-primary" type="submit">Go</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3">
+  {% for s in students %}
+    <div class="col-lg-6">
+      <article class="card p-4 h-100 resume-hub-card">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h2 class="h5 fw-bold mb-0">{{ s.resume.full_name if s.resume and s.resume.full_name else 'Resume not started' }}</h2>
+            <div class="small text-secondary">{{ s.resume.target_role if s.resume and s.resume.target_role else 'Target role not set' }} · {{ s.resume.city if s.resume and s.resume.city else 'Unspecified' }}</div>
+            <div class="small text-muted">{{ s.email }}{% if s.resume and s.resume.phone %} · {{ s.resume.phone }}{% endif %}</div>
+          </div>
+          <div class="text-end text-nowrap">
+            <span class="badge {{ 'text-bg-success' if s.ats_score >= 70 else 'text-bg-light' }}">ATS {{ s.ats_score }}/100</span>
+            <div class="small text-secondary mt-1">{{ s.completion }}% complete</div>
+          </div>
+        </div>
+
+        {% if s.resume %}
+          {% if s.resume.summary %}
+            <p class="small mb-2"><strong>Summary:</strong> {{ s.resume.summary }}</p>
+          {% endif %}
+          {% if s.resume.education %}
+            <p class="small mb-2"><strong>Education:</strong> {{ s.resume.education }}</p>
+          {% endif %}
+          {% if s.resume.skills %}
+            <p class="small mb-2"><strong>Skills:</strong> {{ s.resume.skills }}</p>
+          {% endif %}
+          {% if s.resume.projects %}
+            <p class="small mb-2"><strong>Projects:</strong> {{ s.resume.projects }}</p>
+          {% endif %}
+        {% endif %}
+
+        <div class="mt-auto pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="small text-secondary">
+            <strong>{{ s.apps_count }}</strong> application(s) · {{ s.latest_stage }}
+          </span>
+          <div class="d-flex gap-1 no-print">
+            <a class="btn btn-sm btn-primary" href="{{ url_for('admin.student_resume', user_id=s.id) }}">Full Resume</a>
+            <a class="btn btn-sm btn-outline-dark" href="{{ url_for('admin.student_pdf', user_id=s.id) }}">PDF</a>
+            <a class="btn btn-sm btn-outline-dark" href="{{ url_for('admin.student_docx', user_id=s.id) }}">DOCX</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  {% else %}
+    <div class="col-12">
+      <div class="card p-4 text-center text-secondary">No student resumes match these filters.</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

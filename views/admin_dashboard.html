@@ -1,62 +1,279 @@
 {% extends 'base.html' %}
-{% block title %}Admin overview · Smart Career{% endblock %}
+{% block title %}Admin overview &amp; graphs · Smart Career{% endblock %}
 {% block content %}
 <section class="hr-hero mb-4">
-  <p class="eyebrow">PLACEMENT & HR CONSOLE</p>
+  <p class="eyebrow">PLACEMENT &amp; HR CONSOLE</p>
   <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
-      <h1 class="h2 fw-bold">College career overview</h1>
-      <p class="mb-0 text-white-50">A quick snapshot of student participation and application progress.</p>
+      <h1 class="h2 fw-bold mb-1">College career overview &amp; graphs</h1>
+      <p class="mb-0 text-white-50">Track all student resumes, ATS scores, skills, locations, and application pipelines in one place.</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <span class="badge rounded-pill text-bg-light px-3 py-2">Admin workspace</span>
-      <a class="btn btn-light" href="{{ url_for('admin.students') }}">Browse student resumes →</a>
-      <a class="btn btn-outline-light" href="{{ url_for('admin.export_demo_csv') }}">Export demo CSV ↓</a>
+      <a class="btn btn-light" href="{{ url_for('admin.students') }}">Student Directory →</a>
+      <a class="btn btn-outline-light" href="{{ url_for('admin.resumes') }}">All Resumes Grid</a>
+      <a class="btn btn-outline-light" href="{{ url_for('admin.export_all_csv') }}">Export All CSV ↓</a>
     </div>
   </div>
 </section>
-<div class="alert alert-warning rounded-4"><b>Demo data included.</b> Synthetic profiles and applications are for classroom demonstration only; counts are not real placement results.</div>
+
+<div class="alert alert-warning rounded-4 py-2 small">
+  <b>Demo data included.</b> Synthetic <code>(DEMO)</code> profiles and applications are preloaded for classroom testing and graphing; real student signups automatically appear alongside them.
+</div>
+
+<!-- KPI Metric Cards -->
 <div class="row g-3 mb-4">
-  <div class="col-sm-6 col-xl-4">
-    <div class="dashboard-section metric-card" style="--bubble:#eaf0ff;--accent:#4d60e8">
-      <span class="metric-icon mb-3">♧</span>
-      <div class="small text-secondary">Registered students</div>
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#eaf0ff;--accent:#246b8f">
+      <span class="metric-icon mb-3">👥</span>
+      <div class="small text-secondary">Total Students</div>
       <div class="metric-number mt-1">{{ users_count }}</div>
-      <small class="text-secondary">Student accounts in this database</small>
+      <small class="text-secondary">{{ active_applicants }} actively applying</small>
     </div>
   </div>
-  <div class="col-sm-6 col-xl-4">
-    <div class="dashboard-section metric-card" style="--bubble:#e6f8f0;--accent:#239b6b">
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#e6f8f0;--accent:#2d7d78">
+      <span class="metric-icon mb-3">✓</span>
+      <div class="small text-secondary">Resumes Ready (≥70%)</div>
+      <div class="metric-number mt-1">{{ ready_count }}</div>
+      <small class="text-secondary">Avg completion: {{ avg_completion }}%</small>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#f2eef8;--accent:#765aa0">
+      <span class="metric-icon mb-3">✧</span>
+      <div class="small text-secondary">Average ATS Estimate</div>
+      <div class="metric-number mt-1">{{ avg_ats }}<small class="fs-6">/100</small></div>
+      <small class="text-secondary">Across all student resumes</small>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="dashboard-section metric-card" style="--bubble:#fbf1e7;--accent:#a76a32">
       <span class="metric-icon mb-3">↗</span>
-      <div class="small text-secondary">Applications tracked</div>
+      <div class="small text-secondary">Applications Tracked</div>
       <div class="metric-number mt-1">{{ apps_count }}</div>
-      <small class="text-secondary">Across student accounts</small>
-    </div>
-  </div>
-  <div class="col-sm-6 col-xl-4">
-    <div class="dashboard-section metric-card" style="--bubble:#fff0e3;--accent:#d37b25">
-      <span class="metric-icon mb-3">◎</span>
-      <div class="small text-secondary">Application stages</div>
-      <div class="metric-number mt-1">{{ statuses_count }}</div>
-      <small class="text-secondary">Stages currently represented</small>
+      <small class="text-secondary">{{ statuses_count }} active stages · {{ jobs_count }} jobs</small>
     </div>
   </div>
 </div>
-<div class="dashboard-section">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div><p class="eyebrow mb-1">APPLICATION ACTIVITY</p><h2 class="h5 fw-bold mb-0">Pipeline by stage</h2></div>
-    <span class="small text-secondary">Counts update from the current database</span>
-  </div>
-  {% if statuses_count %}
-    {% for stage, count in statuses %}
-      <div class="d-flex align-items-center gap-3 py-2">
-        <span class="small stage-label">{{ stage }}</span>
-        <div class="progress flex-grow-1"><div class="progress-bar" style="width:{{ (count / apps_count * 100) if apps_count else 0 }}%"></div></div>
-        <strong class="small" style="min-width:2rem">{{ count }}</strong>
+
+<!-- Row 1 Graphs: ATS Score Distribution + Resume Readiness -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <section class="dashboard-section">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <p class="eyebrow mb-1">GRAPH · RESUME QUALITY</p>
+          <h2 class="h5 fw-bold mb-0">ATS Score Distribution</h2>
+        </div>
+        <span class="badge text-bg-light">Students by score band</span>
       </div>
-    {% endfor %}
-  {% else %}
-    <p class="text-secondary">No applications recorded yet.</p>
-  {% endif %}
+      <div class="bar-chart-grid">
+        {% for b in ats_buckets %}
+          <div class="bar-chart-col">
+            <span class="bar-chart-count">{{ b.count }}</span>
+            <div class="bar-chart-track">
+              <div class="bar-chart-fill" style="height:{{ b.pct }}%;background:{{ b.color }}" title="{{ b.label }}: {{ b.count }} student(s)"></div>
+            </div>
+            <span class="bar-chart-label">{{ b.label }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <section class="dashboard-section">
+      <p class="eyebrow mb-1">GRAPH · COMPLETION</p>
+      <h2 class="h5 fw-bold mb-3">Resume Readiness</h2>
+      {% set ready_pct = (ready_count / readiness_total * 100) | round %}
+      {% set prog_pct = (in_progress_count / readiness_total * 100) | round %}
+      {% set not_pct = (not_started_count / readiness_total * 100) | round %}
+      <div class="stacked-bar mb-3">
+        <div style="width:{{ ready_pct }}%;background:#2d7d78" title="Ready: {{ ready_count }}"></div>
+        <div style="width:{{ prog_pct }}%;background:#d38a2d" title="In progress: {{ in_progress_count }}"></div>
+        <div style="width:{{ not_pct }}%;background:#cbd5e1" title="Not started: {{ not_started_count }}"></div>
+      </div>
+      <div class="d-grid gap-2 small">
+        <div class="d-flex justify-content-between align-items-center p-2 border rounded-3">
+          <span><span class="legend-dot" style="background:#2d7d78"></span>Ready (≥70% complete)</span>
+          <strong>{{ ready_count }} ({{ ready_pct }}%)</strong>
+        </div>
+        <div class="d-flex justify-content-between align-items-center p-2 border rounded-3">
+          <span><span class="legend-dot" style="background:#d38a2d"></span>In progress</span>
+          <strong>{{ in_progress_count }} ({{ prog_pct }}%)</strong>
+        </div>
+        <div class="d-flex justify-content-between align-items-center p-2 border rounded-3">
+          <span><span class="legend-dot" style="background:#cbd5e1"></span>Not started</span>
+          <strong>{{ not_started_count }} ({{ not_pct }}%)</strong>
+        </div>
+      </div>
+      <div class="mt-3">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.students', status='in_progress') }}">Follow up in-progress →</a>
+      </div>
+    </section>
+  </div>
 </div>
+
+<!-- Row 2 Graphs: Application Pipeline + Top Skills -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <section class="dashboard-section">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <p class="eyebrow mb-1">GRAPH · APPLICATION ACTIVITY</p>
+          <h2 class="h5 fw-bold mb-0">Pipeline by Stage</h2>
+        </div>
+        <span class="small text-secondary">{{ apps_count }} total applications</span>
+      </div>
+      {% if statuses_list | length %}
+        {% for item in statuses_list %}
+          <div class="d-flex align-items-center gap-3 py-2">
+            <a class="small stage-label text-decoration-none" href="{{ url_for('admin.students', stage=item.stage) }}">{{ item.stage }}</a>
+            <div class="progress flex-grow-1">
+              <div class="progress-bar" style="width:{{ item.pct }}%"></div>
+            </div>
+            <strong class="small text-end" style="min-width:3.5rem">{{ item.count }} ({{ item.pct }}%)</strong>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-secondary mb-0">No applications recorded yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="dashboard-section">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <p class="eyebrow mb-1">GRAPH · SKILL COVERAGE</p>
+          <h2 class="h5 fw-bold mb-0">Top Skills Across Students</h2>
+        </div>
+        <span class="small text-secondary">Share of students</span>
+      </div>
+      {% if top_skills | length %}
+        {% for sk in top_skills %}
+          <div class="d-flex align-items-center gap-3 py-1">
+            <span class="small stage-label">{{ sk.label }}</span>
+            <div class="progress flex-grow-1">
+              <div class="progress-bar" style="width:{{ sk.pct }}%;background:#246b8f"></div>
+            </div>
+            <strong class="small text-end" style="min-width:3rem">{{ sk.count }}</strong>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-secondary mb-0">No skills added yet.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<!-- Row 3 Graphs: Cities & Target Roles -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <section class="dashboard-section">
+      <p class="eyebrow mb-1">LOCATION BREAKDOWN</p>
+      <h2 class="h5 fw-bold mb-3">Students by City</h2>
+      {% for item in city_breakdown %}
+        <div class="d-flex align-items-center gap-3 py-1">
+          <span class="small stage-label">{{ item.label }}</span>
+          <div class="progress flex-grow-1">
+            <div class="progress-bar" style="width:{{ item.pct }}%;background:#3b8278"></div>
+          </div>
+          <strong class="small text-end" style="min-width:2.5rem">{{ item.count }}</strong>
+        </div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="dashboard-section">
+      <p class="eyebrow mb-1">CAREER INTERESTS</p>
+      <h2 class="h5 fw-bold mb-3">Target Roles</h2>
+      {% for item in role_breakdown %}
+        <div class="d-flex align-items-center gap-3 py-1">
+          <span class="small stage-label">{{ item.label }}</span>
+          <div class="progress flex-grow-1">
+            <div class="progress-bar" style="width:{{ item.pct }}%;background:#765aa0"></div>
+          </div>
+          <strong class="small text-end" style="min-width:2.5rem">{{ item.count }}</strong>
+        </div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+
+<!-- Unified Student Resume Preview Table -->
+<section class="dashboard-section">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <p class="eyebrow mb-1">ALL STUDENT RESUMES IN ONE PLACE</p>
+      <h2 class="h5 fw-bold mb-0">Recent Student Profiles</h2>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.resumes') }}">Open All Resumes Grid</a>
+      <a class="btn btn-sm btn-primary" href="{{ url_for('admin.students') }}">View All ({{ users_count }}) →</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-clean align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Target Role &amp; City</th>
+          <th>Completion</th>
+          <th>ATS</th>
+          <th>Applications</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in recent_students %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ s.resume.full_name if s.resume and s.resume.full_name else 'Resume not started' }}</div>
+              <div class="small text-secondary">{{ s.email }}</div>
+            </td>
+            <td class="small">
+              <div>{{ s.resume.target_role if s.resume and s.resume.target_role else 'Not set' }}</div>
+              <div class="text-secondary">{{ s.resume.city if s.resume and s.resume.city else 'Unspecified' }}</div>
+            </td>
+            <td style="min-width:120px">
+              <div class="small fw-semibold mb-1">{{ s.completion }}%</div>
+              <div class="progress"><div class="progress-bar" style="width:{{ s.completion }}%"></div></div>
+            </td>
+            <td><span class="badge {{ 'text-bg-success' if s.ats_score >= 70 else 'text-bg-light' }}">{{ s.ats_score }}/100</span></td>
+            <td class="small">
+              <strong>{{ s.apps_count }}</strong> · {{ s.latest_stage }}
+            </td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.student_resume', user_id=s.id) }}">View</a>
+              <a class="btn btn-sm btn-outline-dark" href="{{ url_for('admin.student_pdf', user_id=s.id) }}">PDF</a>
+              <a class="btn btn-sm btn-outline-dark" href="{{ url_for('admin.student_docx', user_id=s.id) }}">DOCX</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-secondary p-4">No student records yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Quick Access to All Portal Pages -->
+<section class="dashboard-section mt-3">
+  <p class="eyebrow mb-1">FULL ADMIN ACCESS</p>
+  <h2 class="h5 fw-bold mb-3">Quick Jump to Every Portal Page</h2>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.students') }}">Student Directory</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.resumes') }}">All Student Resumes Grid</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('resume.edit') }}">Interactive Resume Studio</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('resume.preview') }}">Resume Preview</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('resume.analysis') }}">ATS Analysis</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('jobs.index') }}">Nearby Jobs Explorer</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('jobs.applications') }}">Application Tracker</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('career.interview') }}">Interview Prep</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('career.skills') }}">Skill Gap Map</a>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('account.settings') }}">Account Settings</a>
+  </div>
+</section>
 {% endblock %}

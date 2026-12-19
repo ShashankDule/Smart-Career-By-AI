@@ -19,10 +19,13 @@ import {
   createUser,
   deleteUserAndRecords,
   findUserByEmail,
+  hasAdminUser,
   haversineKm,
+  isAdminEnvConfigured,
   jobs,
   resolveCityCoords,
   resumesByUserId,
+  seedDemoStudents,
   seedInitialData,
   updateUserPassword,
   users,
@@ -141,17 +144,25 @@ function urlFor(endpoint: string, params?: Record<string, unknown>): string {
     'account.delete': '/account/delete',
     'account.forgot': '/account/forgot-password',
     'account.reset': `/account/reset/${String(cleanParams.token || '')}`,
+    'admin.setup': '/admin/setup',
     'admin.students': '/admin/students',
+    'admin.resumes': '/admin/resumes',
     'admin.student_resume': `/admin/students/${String(cleanParams.user_id || '')}`,
+    'admin.student_pdf': `/admin/students/${String(cleanParams.user_id || '')}/download.pdf`,
+    'admin.student_docx': `/admin/students/${String(cleanParams.user_id || '')}/download.docx`,
     'admin.export_demo_csv': '/admin/students/export-demo.csv',
+    'admin.export_all_csv': '/admin/students/export-all.csv',
     'admin.import_demo_csv': '/admin/students/import-demo.csv',
+    'admin.seed_demo': '/admin/students/seed-demo',
   };
 
   let base = routeMap[endpoint] || '/';
-  if (endpoint === 'admin.students') {
+  if (endpoint === 'admin.students' || endpoint === 'admin.resumes') {
     const query = new URLSearchParams();
     if (cleanParams.q) query.set('q', String(cleanParams.q));
     if (cleanParams.page) query.set('page', String(cleanParams.page));
+    if (cleanParams.status) query.set('status', String(cleanParams.status));
+    if (cleanParams.stage) query.set('stage', String(cleanParams.stage));
     const qs = query.toString();
     if (qs) base += `?${qs}`;
   }
@@ -337,6 +348,7 @@ export function createApp() {
           is_authenticated: true,
         }
       : { is_authenticated: false };
+    res.locals.admin_configured = isAdminEnvConfigured() || hasAdminUser();
     res.locals.csrf_token = () => req.session.csrfToken || '';
     res.locals.get_flashed_messages = (withCategories = false) => {
       const items = req.session.flashes || [];
@@ -392,19 +404,154 @@ export function createApp() {
     res.render('home.html');
   });
 
+  function computeCompletion(r: Resume | null): number {
+    if (!r) return 0;
+    const fields = [r.full_name, r.phone, r.target_role, r.summary, r.education, r.skills, r.projects];
+    return Math.round(
+      (fields.filter((x) => Boolean(x && x.trim())).length / fields.length) * 100,
+    );
+  }
+
+  function buildStudentSummaries() {
+    return Array.from(users.values())
+      .filter((u) => u.role === 'student')
+      .map((u) => {
+        const resume = resumesByUserId.get(u.id) || null;
+        const completion = computeCompletion(resume);
+        const atsScore = resume ? analyzeResume(resume, u).score : 0;
+        const userApps = applications
+          .filter((a) => a.userId === u.id)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        const latestStage = userApps[0]?.status || 'No applications';
+        const statusKey =
+          completion >= 70
+            ? 'ready'
+            : resume && (resume.skills.trim() || resume.education.trim() || resume.full_name.trim())
+              ? 'in_progress'
+              : 'not_started';
+        return {
+          ...u,
+          created_at_formatted: formatDateDdMonYyyy(u.createdAt),
+          resume,
+          completion,
+          ats_score: atsScore,
+          apps_count: userApps.length,
+          latest_stage: latestStage,
+          status_key: statusKey,
+          skills_preview: (resume?.skills || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 4),
+          is_demo: u.email.startsWith('demo.') && u.email.endsWith('@example.test'),
+        };
+      })
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
   app.get('/dashboard', requireLogin, (req: AuthedRequest, res: Response) => {
     const user = req.currentUser!;
     if (user.role === 'admin') {
-      const statuses: Record<string, number> = {};
+      const summaries = buildStudentSummaries();
+      const totalStudents = summaries.length;
+      const totalApps = applications.length;
+
+      const stageCounts: Record<string, number> = {};
       for (const a of applications) {
-        statuses[a.status] = (statuses[a.status] || 0) + 1;
+        stageCounts[a.status] = (stageCounts[a.status] || 0) + 1;
       }
-      const studentCount = Array.from(users.values()).filter((u) => u.role === 'student').length;
+      const statusesList = Object.entries(stageCounts)
+        .map(([stage, count]) => ({
+          stage,
+          count,
+          pct: totalApps ? Math.round((count / totalApps) * 100) : 0,
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const readyCount = summaries.filter((s) => s.status_key === 'ready').length;
+      const inProgressCount = summaries.filter((s) => s.status_key === 'in_progress').length;
+      const notStartedCount = summaries.filter((s) => s.status_key === 'not_started').length;
+      const activeApplicants = summaries.filter((s) => s.apps_count > 0).length;
+      const avgAts = totalStudents
+        ? Math.round(summaries.reduce((acc, s) => acc + s.ats_score, 0) / totalStudents)
+        : 0;
+      const avgCompletion = totalStudents
+        ? Math.round(summaries.reduce((acc, s) => acc + s.completion, 0) / totalStudents)
+        : 0;
+
+      const b0 = summaries.filter((s) => s.ats_score < 40).length;
+      const b1 = summaries.filter((s) => s.ats_score >= 40 && s.ats_score < 60).length;
+      const b2 = summaries.filter((s) => s.ats_score >= 60 && s.ats_score < 80).length;
+      const b3 = summaries.filter((s) => s.ats_score >= 80).length;
+      const maxBucket = Math.max(1, b0, b1, b2, b3);
+      const atsBuckets = [
+        { label: '0–39', count: b0, pct: Math.round((b0 / maxBucket) * 100), color: '#c45c5c' },
+        { label: '40–59', count: b1, pct: Math.round((b1 / maxBucket) * 100), color: '#d38a2d' },
+        { label: '60–79', count: b2, pct: Math.round((b2 / maxBucket) * 100), color: '#246b8f' },
+        { label: '80–100', count: b3, pct: Math.round((b3 / maxBucket) * 100), color: '#2d7d78' },
+      ];
+
+      const skillFreq = new Map<string, number>();
+      const cityFreq = new Map<string, number>();
+      const roleFreq = new Map<string, number>();
+      for (const s of summaries) {
+        if (s.resume?.skills) {
+          for (const sk of s.resume.skills.split(',')) {
+            const clean = sk.trim();
+            if (clean) skillFreq.set(clean, (skillFreq.get(clean) || 0) + 1);
+          }
+        }
+        const city = (s.resume?.city || '').trim() || 'Unspecified';
+        cityFreq.set(city, (cityFreq.get(city) || 0) + 1);
+        const role = (s.resume?.target_role || '').trim() || 'Unspecified';
+        roleFreq.set(role, (roleFreq.get(role) || 0) + 1);
+      }
+
+      const topSkills = Array.from(skillFreq.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([label, count]) => ({
+          label,
+          count,
+          pct: totalStudents ? Math.round((count / totalStudents) * 100) : 0,
+        }));
+
+      const cityBreakdown = Array.from(cityFreq.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([label, count]) => ({
+          label,
+          count,
+          pct: totalStudents ? Math.round((count / totalStudents) * 100) : 0,
+        }));
+
+      const roleBreakdown = Array.from(roleFreq.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([label, count]) => ({
+          label,
+          count,
+          pct: totalStudents ? Math.round((count / totalStudents) * 100) : 0,
+        }));
+
       res.render('admin_dashboard.html', {
-        users_count: studentCount,
-        apps_count: applications.length,
-        statuses,
-        statuses_count: Object.keys(statuses).length,
+        users_count: totalStudents,
+        apps_count: totalApps,
+        statuses_list: statusesList,
+        statuses_count: statusesList.length,
+        ready_count: readyCount,
+        in_progress_count: inProgressCount,
+        not_started_count: notStartedCount,
+        active_applicants: activeApplicants,
+        avg_ats: avgAts,
+        avg_completion: avgCompletion,
+        ats_buckets: atsBuckets,
+        top_skills: topSkills,
+        city_breakdown: cityBreakdown,
+        role_breakdown: roleBreakdown,
+        jobs_count: jobs.length,
+        recent_students: summaries.slice(0, 6),
+        readiness_total: Math.max(1, totalStudents),
       });
       return;
     }
@@ -698,59 +845,49 @@ export function createApp() {
     res.render('analysis.html', { a: analyzeResume(r, user) });
   });
 
-  app.get('/resume/download.pdf', requireLogin, (req: AuthedRequest, res: Response) => {
-    const user = req.currentUser!;
-    const r = getOrCreateUserResume(user);
+  function generatePdfBuffer(r: Resume, owner: User): Promise<Buffer> {
+    return new Promise((resolve) => {
+      const doc = new PDFDocument({ size: 'LETTER', margin: 54, info: { Title: 'Resume' } });
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
 
-    const doc = new PDFDocument({ size: 'LETTER', margin: 54, info: { Title: 'Resume' } });
-    const chunks: Buffer[] = [];
-    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-    doc.on('end', () => {
-      const buffer = Buffer.concat(chunks);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'attachment; filename=resume.pdf');
-      res.send(buffer);
-    });
-
-    doc.fontSize(20).font('Helvetica-Bold').text(r.full_name || 'Resume');
-    if (r.target_role) {
-      doc.moveDown(0.3).fontSize(13).font('Helvetica-Bold').text(r.target_role);
-    }
-    const contactLine = [user.email, r.phone, r.city].filter(Boolean).join(' · ');
-    if (contactLine) {
-      doc.moveDown(0.3).fontSize(10).font('Helvetica').text(contactLine);
-    }
-
-    const sections: Array<[string, string]> = [
-      ['Professional Summary', r.summary],
-      ['Education', r.education],
-      ['Skills', r.skills],
-      ['Projects', r.projects],
-      ['Experience', r.experience],
-      ['Certifications & Achievements', r.certifications],
-    ];
-
-    for (const [heading, value] of sections) {
-      if (value && value.trim()) {
-        doc.moveDown(0.8).fontSize(13).font('Helvetica-Bold').text(heading);
-        doc.moveDown(0.2).fontSize(10).font('Helvetica').text(value);
+      doc.fontSize(20).font('Helvetica-Bold').text(r.full_name || 'Resume');
+      if (r.target_role) {
+        doc.moveDown(0.3).fontSize(13).font('Helvetica-Bold').text(r.target_role);
       }
-    }
+      const contactLine = [owner.email, r.phone, r.city].filter(Boolean).join(' · ');
+      if (contactLine) {
+        doc.moveDown(0.3).fontSize(10).font('Helvetica').text(contactLine);
+      }
 
-    doc.end();
-  });
+      const sections: Array<[string, string]> = [
+        ['Professional Summary', r.summary],
+        ['Education', r.education],
+        ['Skills', r.skills],
+        ['Projects', r.projects],
+        ['Experience', r.experience],
+        ['Certifications & Achievements', r.certifications],
+      ];
 
-  app.get('/resume/download.docx', requireLogin, async (req: AuthedRequest, res: Response) => {
-    const user = req.currentUser!;
-    const r = getOrCreateUserResume(user);
+      for (const [heading, value] of sections) {
+        if (value && value.trim()) {
+          doc.moveDown(0.8).fontSize(13).font('Helvetica-Bold').text(heading);
+          doc.moveDown(0.2).fontSize(10).font('Helvetica').text(value);
+        }
+      }
+      doc.end();
+    });
+  }
 
+  async function generateDocxBuffer(r: Resume, owner: User): Promise<Buffer> {
     const children: Paragraph[] = [
       new Paragraph({ text: r.full_name || 'Resume', heading: HeadingLevel.TITLE }),
     ];
     if (r.target_role) {
       children.push(new Paragraph({ text: r.target_role, heading: HeadingLevel.HEADING_2 }));
     }
-    const contact = [user.email, r.phone, r.city, r.linkedin, r.github, r.portfolio]
+    const contact = [owner.email, r.phone, r.city, r.linkedin, r.github, r.portfolio]
       .filter(Boolean)
       .join(' · ');
     if (contact) {
@@ -776,7 +913,22 @@ export function createApp() {
     }
 
     const doc = new Document({ sections: [{ children }] });
-    const buffer = await Packer.toBuffer(doc);
+    return Packer.toBuffer(doc);
+  }
+
+  app.get('/resume/download.pdf', requireLogin, async (req: AuthedRequest, res: Response) => {
+    const user = req.currentUser!;
+    const r = getOrCreateUserResume(user);
+    const buffer = await generatePdfBuffer(r, user);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename=resume.pdf');
+    res.send(buffer);
+  });
+
+  app.get('/resume/download.docx', requireLogin, async (req: AuthedRequest, res: Response) => {
+    const user = req.currentUser!;
+    const r = getOrCreateUserResume(user);
+    const buffer = await generateDocxBuffer(r, user);
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -1251,22 +1403,79 @@ export function createApp() {
   });
 
   // ---- Admin routes ----
-  app.get('/admin/students', requireAdmin, (req: AuthedRequest, res: Response) => {
+  app.get('/admin/setup', (req: AuthedRequest, res: Response) => {
+    if (isAdminEnvConfigured() || hasAdminUser()) {
+      flash(req, 'Admin account is already configured. Please sign in.', 'info');
+      res.redirect('/login');
+      return;
+    }
+    res.render('admin_setup.html', { email: '', errors: [] });
+  });
+
+  app.post('/admin/setup', verifyCsrf, (req: AuthedRequest, res: Response) => {
+    if (isAdminEnvConfigured() || hasAdminUser()) {
+      res.status(403).send('Admin account has already been configured.');
+      return;
+    }
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const confirm = String(req.body.confirm || '');
+    const errors: string[] = [];
+
+    if (!email || !isValidEmail(email) || email.length > 254) {
+      errors.push('Enter a valid admin email address.');
+    }
+    if (password.length < 10) {
+      errors.push('Use a password with at least 10 characters.');
+    }
+    if (password !== confirm) {
+      errors.push('Password confirmation does not match.');
+    }
+    if (findUserByEmail(email)) {
+      errors.push('An account with that email already exists.');
+    }
+
+    if (errors.length > 0) {
+      res.status(400).render('admin_setup.html', { email, errors });
+      return;
+    }
+
+    const admin = createUser(email, password, 'admin');
+    req.session.userId = admin.id;
+    flash(req, 'Admin account created and locked. Welcome to your console.', 'success');
+    res.redirect('/dashboard');
+  });
+
+  function filterStudentSummaries(req: Request) {
     const q = String(req.query.q || '').trim();
     const qLower = q.toLowerCase();
-    let list = Array.from(users.values())
-      .filter((u) => u.role === 'student')
-      .map((u) => ({ ...u, resume: resumesByUserId.get(u.id) || null }));
+    const statusFilter = String(req.query.status || 'all').trim();
+    const stageFilter = String(req.query.stage || 'all').trim();
 
+    let list = buildStudentSummaries();
     if (qLower) {
       list = list.filter(
         (u) =>
           u.email.toLowerCase().includes(qLower) ||
-          (u.resume?.full_name || '').toLowerCase().includes(qLower),
+          (u.resume?.full_name || '').toLowerCase().includes(qLower) ||
+          (u.resume?.city || '').toLowerCase().includes(qLower) ||
+          (u.resume?.target_role || '').toLowerCase().includes(qLower) ||
+          (u.resume?.skills || '').toLowerCase().includes(qLower),
       );
     }
+    if (statusFilter !== 'all') {
+      list = list.filter((u) => u.status_key === statusFilter);
+    }
+    if (stageFilter !== 'all') {
+      list = list.filter((u) =>
+        applications.some((a) => a.userId === u.id && a.status === stageFilter),
+      );
+    }
+    return { list, q, statusFilter, stageFilter };
+  }
 
-    list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  app.get('/admin/students', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const { list, q, statusFilter, stageFilter } = filterStudentSummaries(req);
     const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
     const total = list.length;
     const pages = Math.max(1, Math.ceil(total / 50));
@@ -1275,10 +1484,85 @@ export function createApp() {
     res.render('admin_students.html', {
       students: paged,
       q,
+      status_filter: statusFilter,
+      stage_filter: stageFilter,
+      stages: STAGES,
       page,
       total,
       pages,
     });
+  });
+
+  app.get('/admin/resumes', requireAdmin, (req: AuthedRequest, res: Response) => {
+    const { list, q, statusFilter, stageFilter } = filterStudentSummaries(req);
+    res.render('admin_resumes.html', {
+      students: list,
+      q,
+      status_filter: statusFilter,
+      stage_filter: stageFilter,
+      stages: STAGES,
+      total: list.length,
+    });
+  });
+
+  app.post('/admin/students/seed-demo', requireAdmin, verifyCsrf, (req: AuthedRequest, res: Response) => {
+    const added = seedDemoStudents();
+    if (added > 0) {
+      flash(req, `Loaded ${added} fictional demo student profiles and applications.`, 'success');
+    } else {
+      flash(req, 'Demo student profiles are already present.', 'info');
+    }
+    res.redirect('/admin/students');
+  });
+
+  app.get('/admin/students/export-all.csv', requireAdmin, (_req: AuthedRequest, res: Response) => {
+    const headers = [
+      'email',
+      'type',
+      'full_name',
+      'phone',
+      'city',
+      'target_role',
+      'completion_pct',
+      'ats_score',
+      'applications_count',
+      'latest_stage',
+      'skills',
+      'education',
+      'projects',
+      'experience',
+      'certifications',
+      'template',
+    ];
+    const lines = [headers.join(',')];
+    for (const s of buildStudentSummaries()) {
+      const r = s.resume;
+      lines.push(
+        [
+          s.email,
+          s.is_demo ? 'DEMO' : 'Student',
+          r?.full_name || '',
+          r?.phone || '',
+          r?.city || '',
+          r?.target_role || '',
+          String(s.completion),
+          String(s.ats_score),
+          String(s.apps_count),
+          s.latest_stage,
+          r?.skills || '',
+          r?.education || '',
+          r?.projects || '',
+          r?.experience || '',
+          r?.certifications || '',
+          r?.template || '',
+        ]
+          .map(csvEscape)
+          .join(','),
+      );
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename=smart-career-all-students.csv');
+    res.send(`\uFEFF${lines.join('\r\n')}`);
   });
 
   app.get('/admin/students/export-demo.csv', requireAdmin, (_req: AuthedRequest, res: Response) => {
@@ -1436,6 +1720,39 @@ export function createApp() {
     },
   );
 
+  app.get('/admin/students/:user_id/download.pdf', requireAdmin, async (req: AuthedRequest, res: Response) => {
+    const userId = Number(req.params.user_id);
+    const student = users.get(userId);
+    if (!student || student.role !== 'student') {
+      res.status(404).send('Student not found');
+      return;
+    }
+    const r = getOrCreateUserResume(student);
+    const buffer = await generatePdfBuffer(r, student);
+    const safeName = (r.full_name || `student-${student.id}`).replace(/[^a-zA-Z0-9_-]+/g, '_');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=${safeName}.pdf`);
+    res.send(buffer);
+  });
+
+  app.get('/admin/students/:user_id/download.docx', requireAdmin, async (req: AuthedRequest, res: Response) => {
+    const userId = Number(req.params.user_id);
+    const student = users.get(userId);
+    if (!student || student.role !== 'student') {
+      res.status(404).send('Student not found');
+      return;
+    }
+    const r = getOrCreateUserResume(student);
+    const buffer = await generateDocxBuffer(r, student);
+    const safeName = (r.full_name || `student-${student.id}`).replace(/[^a-zA-Z0-9_-]+/g, '_');
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename=${safeName}.docx`);
+    res.send(buffer);
+  });
+
   app.get('/admin/students/:user_id', requireAdmin, (req: AuthedRequest, res: Response) => {
     const userId = Number(req.params.user_id);
     const student = users.get(userId);
@@ -1444,12 +1761,20 @@ export function createApp() {
       return;
     }
     const r = resumesByUserId.get(student.id) || null;
+    const studentApps = applications
+      .filter((a) => a.userId === student.id)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const ats = r ? analyzeResume(r, student) : null;
+    const completion = computeCompletion(r);
     res.render('admin_student_resume.html', {
       student: {
         ...student,
         created_at_formatted: formatDateDdMonYyyy(student.createdAt),
       },
       r,
+      ats,
+      completion,
+      student_apps: studentApps,
     });
   });
 

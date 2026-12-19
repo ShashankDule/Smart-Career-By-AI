@@ -4,6 +4,11 @@
   <div class="col-md-6 col-lg-5">
     <div class="card p-4 p-lg-5">
       <h1 class="h3 mb-4">{{ title }}</h1>
+      {% if title == 'Sign in' and not admin_configured %}
+        <div class="alert alert-info small py-2 mb-3">
+          First time setting up this portal? <a class="fw-semibold" href="{{ url_for('admin.setup') }}">Create your admin login here →</a>
+        </div>
+      {% endif %}
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% for field in form_fields %}

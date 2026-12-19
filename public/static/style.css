@@ -48,3 +48,17 @@ footer{color:#657589!important;border-color:#dce5ea!important}
 .nearby-badge{background:#e7f4f1;color:#1e6a64;border:1px solid #bfe2db;font-weight:650}
 .missing-badge{background:#fff5e6;color:#8a561a;border:1px solid #f0d7b1}
 
+/* Admin Graphs & Resume Hub */
+.stage-label{min-width:130px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#203047;font-weight:600}
+.bar-chart-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;align-items:end;height:200px;padding-top:1.5rem}
+.bar-chart-col{display:flex;flex-direction:column;align-items:center;height:100%}
+.bar-chart-count{font-size:.85rem;font-weight:800;color:#203047;margin-bottom:.35rem}
+.bar-chart-track{flex:1;width:100%;max-width:64px;background:#edf2f5;border-radius:10px 10px 4px 4px;display:flex;align-items:flex-end;overflow:hidden}
+.bar-chart-fill{width:100%;border-radius:10px 10px 0 0;min-height:4px;transition:height .25s ease}
+.bar-chart-label{font-size:.8rem;color:#657589;font-weight:600;margin-top:.5rem}
+.stacked-bar{display:flex;height:18px;border-radius:999px;overflow:hidden;background:#edf2f5;gap:2px}
+.legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:.45rem;vertical-align:middle}
+.resume-hub-card{break-inside:avoid}
+@media print{.navbar,footer,.no-print{display:none!important}body{background:#fff}.card{box-shadow:none!important;border-color:#ccc!important}}
+
+
